@@ -24,6 +24,10 @@ async function initModel() {
     console.log("Modelo ONNX cargado correctamente");
 }
 
+function isReady() {
+    return Boolean(session);
+}
+
 // Obtener nombres de las características
 function getFeatures() {
     return norm.features;
@@ -85,6 +89,7 @@ async function predict(features) {
 
 module.exports = {
     initModel,
+    isReady,
     getFeatures,
     predict
 };

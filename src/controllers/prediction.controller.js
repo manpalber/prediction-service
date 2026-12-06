@@ -1,4 +1,5 @@
 const predictionService = require("../services/prediction.service");
+const { savePrediction } = require("../services/prediction.repository");
 
 // Consultar características
 function getFeatures(req, res) {
@@ -9,26 +10,37 @@ function getFeatures(req, res) {
 
 // Procesar petición de predicción
 async function predict(req, res) {
+    if (!predictionService.isReady()) {
+        return res.status(503).json({ error: "Model is not ready" });
+    }
+
     try {
-        const { features } = req.body || {};
+        const { features, meta } = req.body || {};
+        const { prediction, latencyMs } = await predictionService.predict(features);
+        const timestamp = new Date();
 
-        const {prediction, latencyMs} =
-                await predictionService.predict(features);
-
-        res.json({
-            predictionId: 0,
-            prediction: prediction,
-            timestamp:0,
-            latencyMs:latencyMs
+        const predictionId = await savePrediction({
+            features,
+            meta,
+            prediction,
+            timestamp,
+            latencyMs
         });
 
+        return res.status(201).json({
+            predictionId,
+            prediction,
+            timestamp: timestamp.toISOString(),
+            latencyMs
+        });
     } catch (error) {
-        console.error(error);
+        if (error.status === 400) {
+            return res.status(400).json({ error: error.message });
+        }
 
-        res.status(error.status || 500).json({
-            error: error.status === 400
-                ? error.message
-                : "Error al ejecutar la predicción"
+        console.error(error);
+        return res.status(500).json({
+            error: "Error al ejecutar o guardar la predicción"
         });
     }
 }
